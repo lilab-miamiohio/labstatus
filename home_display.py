@@ -49,7 +49,12 @@ def fetch(h):
     except urllib.error.HTTPError as e:
         if e.code == 404:
             return None
-        blob = json.loads(get(f"https://raw.githubusercontent.com/{REPO}/data-{h}/home.json?t={int(time.time())}"))
+        try:
+            blob = json.loads(get(f"https://raw.githubusercontent.com/{REPO}/data-{h}/home.json?t={int(time.time())}"))
+        except urllib.error.HTTPError as e2:
+            if e2.code == 404:
+                return None
+            raise
     d = base64.b64decode
     key = run(["openssl", "pkeyutl", "-decrypt", "-inkey", PRIV, "-pkeyopt", "rsa_padding_mode:oaep",
                "-pkeyopt", "rsa_oaep_md:sha256", "-pkeyopt", "rsa_mgf1_md:sha256"], d(blob["k"]))
@@ -106,8 +111,10 @@ def card(name, s, err):
         out.append('<table class="j">')
         for j in s["jobs"]:
             et = j["etime"]
-            dur = f"{et // 60}m" if et < 3600 else f"{et / 3600:.1f}h" if et < 86400 else f"{et / 86400:.1f}d"
-            out.append(f'<tr><td>{e(j["cmd"][:16])}</td><td>{j["cpu"]:.0f}%</td><td>{j["rss"] / G:.0f}G</td>'
+            dur = "<1m" if et < 60 else f"{et // 60}m" if et < 3600 else f"{et / 3600:.1f}h" if et < 86400 else f"{et / 86400:.1f}d"
+            gb = j["rss"] / G
+            mem = f"{gb:.0f}G" if gb >= 10 else f"{gb:.1f}G" if gb >= 0.1 else f"{j['rss'] / 2**20:.0f}M"
+            out.append(f'<tr><td>{e(j["cmd"][:16])}</td><td>{j["cpu"]:.0f}%</td><td>{mem}</td>'
                        f'<td>{dur}</td><td>{e(j["user"][:9])}</td></tr>')
         out.append('</table>')
     out.append("</td>")
