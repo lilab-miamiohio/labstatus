@@ -7,6 +7,7 @@ except this machine's own deploy key (generated locally).
 Config dir (default ~/.config/labstatus):
   viewer_pub.pem   public key of the status page (not secret)
   deploy_key       this machine's GitHub deploy key (generated here, never copied)
+  projects.tsv     optional: <path prefix><TAB><project label> (else folder name)
   notes.txt        optional free-text lines shown on the page (keep general)
 Usage: labstatus_push.py [--host NAME] [--dry-run]
 """
@@ -20,14 +21,83 @@ def sh(cmd, **kw):
     return subprocess.run(cmd, check=True, capture_output=True, **kw).stdout
 
 
-def cpu_busy(interval=3.0):
+HZ = os.sysconf("SC_CLK_TCK")
+SKIP_CMDS = {"claude", "node", "MainThread", "kworker", "sshd", "tmux: server"}
+
+
+def _proc_times():
+    t = {}
+    for pid in os.listdir("/proc"):
+        if not pid.isdigit():
+            continue
+        try:
+            with open(f"/proc/{pid}/stat") as f:
+                st = f.read()
+            rest = st[st.rindex(")") + 2:].split()
+            t[int(pid)] = (int(rest[11]) + int(rest[12]), st[st.index("(") + 1:st.rindex(")")])
+        except (OSError, ValueError, IndexError):
+            pass
+    return t
+
+
+def sample(interval=3.0):
+    """Whole-machine busy fraction plus current per-process CPU (in cores)."""
     def snap():
         with open("/proc/stat") as f:
             v = list(map(int, f.readline().split()[1:]))
-        idle = v[3] + v[4]
-        return sum(v), idle
-    t1, i1 = snap(); time.sleep(interval); t2, i2 = snap()
-    return 1 - (i2 - i1) / max(t2 - t1, 1)
+        return sum(v), v[3] + v[4]
+    t1, i1 = snap(); p1 = _proc_times(); time.sleep(interval); t2, i2 = snap(); p2 = _proc_times()
+    busy = 1 - (i2 - i1) / max(t2 - t1, 1)
+    cores = {pid: ((v[0] - p1[pid][0]) / HZ / interval, v[1]) for pid, v in p2.items() if pid in p1}
+    return busy, {pid: c for pid, c in cores.items() if c[0] >= 0.2}
+
+
+def load_map():
+    """projects.tsv: <path prefix><TAB><label>, longest prefix wins."""
+    m = []
+    fp = os.path.join(CFG, "projects.tsv")
+    if os.path.exists(fp):
+        for line in open(fp):
+            if line.strip() and not line.startswith("#") and "\t" in line:
+                a, b = line.rstrip("\n").split("\t", 1)
+                m.append((os.path.expanduser(a.strip()).rstrip("/"), b.strip()))
+    return sorted(m, key=lambda x: -len(x[0]))
+
+
+def label_for(cwd, pmap):
+    for pre, lab in pmap:
+        if cwd == pre or cwd.startswith(pre + "/"):
+            return lab
+    parts = [x for x in cwd.split("/") if x]
+    for root in ("idea-stage", "paper-stage", "ARIS", "zhengli"):
+        if root in parts and parts.index(root) + 1 < len(parts):
+            return parts[parts.index(root) + 1]
+    return parts[-1] if parts else "/"
+
+
+def projects(cores):
+    """Group busy processes by project folder (from each process's working dir)."""
+    pmap, agg = load_map(), {}
+    for pid, (c, comm) in cores.items():
+        if comm in SKIP_CMDS:
+            continue
+        try:
+            cwd = os.readlink(f"/proc/{pid}/cwd")
+            lab = label_for(cwd, pmap)
+        except OSError:
+            try:
+                import pwd
+                lab = "other user: " + pwd.getpwuid(os.stat(f"/proc/{pid}").st_uid).pw_name
+            except Exception:
+                continue
+        a = agg.setdefault(lab, {"project": lab, "cores": 0.0, "procs": 0, "tools": {}})
+        a["cores"] += c; a["procs"] += 1
+        a["tools"][comm] = a["tools"].get(comm, 0) + c
+    out = sorted(agg.values(), key=lambda x: -x["cores"])
+    for a in out:
+        a["cores"] = round(a["cores"], 1)
+        a["tools"] = [k for k, _ in sorted(a["tools"].items(), key=lambda kv: -kv[1])[:3]]
+    return [a for a in out if a["cores"] >= 0.5][:8]
 
 
 def meminfo():
@@ -85,6 +155,7 @@ def gpu():
 
 
 def collect(host):
+    busy, cores = sample()
     tot, avail = meminfo()
     notes = ""
     np = os.path.join(CFG, "notes.txt")
@@ -92,7 +163,8 @@ def collect(host):
         notes = open(np).read()[:4000]
     return {
         "host": host, "time": int(time.time()), "ncpu": os.cpu_count(),
-        "load": os.getloadavg(), "busy": round(cpu_busy(), 3),
+        "load": os.getloadavg(), "busy": round(busy, 3),
+        "projects": projects(cores),
         "mem_total": tot, "mem_avail": avail, "disks": disks(),
         "jobs": top_jobs(), "gpu": gpu(), "notes": notes,
         "uptime": float(open("/proc/uptime").read().split()[0]),

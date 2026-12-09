@@ -28,6 +28,11 @@
   .jobs table { width:100%; border-collapse:collapse; }
   .jobs td { padding:1px 4px 1px 0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:150px; }
   .notes { white-space:pre-wrap; font-size:1rem; }
+  .projs { margin-top:12px; }
+  .ph { font-size:.8rem; text-transform:uppercase; letter-spacing:.05em; color:var(--dim); margin-bottom:3px; }
+  .prow { display:flex; justify-content:space-between; font-size:1rem; padding:2px 0; border-top:1px solid #2b323c; }
+  .prow span:first-child { font-weight:600; }
+  .prow span:last-child { color:var(--dim); font-size:.9rem; text-align:right; }
   .missing { color:var(--dim); font-size:1rem; margin-top:6px; }
   #login { max-width:380px; margin:18vh auto; text-align:center; }
   #login input { font-size:1.2rem; padding:10px; width:100%; border-radius:8px; border:1px solid #444; background:#0b0d10; color:var(--fg); }
@@ -101,6 +106,9 @@ function card(name, s, err) {
   h += bar("RAM", `${GB(memUsed)} / ${GB(s.mem_total)} GB used`, memPct);
   for (const d of s.disks) { const p = d.used/d.size*100; h += bar("Disk " + esc(d.mount), `${p.toFixed(0)}% · ${TB(d.avail)} free`, p); }
   if (Array.isArray(s.gpu)) for (const g of s.gpu) h += bar("GPU " + esc(g.name.replace("NVIDIA ","")), `${g.util}% · ${(g.mem_used/1024).toFixed(1)} / ${(g.mem_total/1024).toFixed(0)} GB`, +g.util);
+  if (s.projects && s.projects.length) {
+    h += `<div class="projs"><div class="ph">By project</div>` + s.projects.map(p => `<div class="prow"><span>${esc(p.project)}</span><span>${p.cores.toFixed(p.cores < 10 ? 1 : 0)} thr · ${esc(p.tools.join(", "))}</span></div>`).join("") + `</div>`;
+  }
   if (s.jobs && s.jobs.length) {
     h += `<div class="jobs"><table>` + s.jobs.map(j => `<tr><td>${esc(j.cmd)}</td><td>${j.cpu.toFixed(0)}%</td><td>${GB(j.rss)} GB</td><td>${dur(j.etime)}</td><td>${esc(j.user)}</td></tr>`).join("") + `</table></div>`;
   } else h += `<div class="jobs">No busy jobs</div>`;
