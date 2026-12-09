@@ -8,6 +8,7 @@ Config dir (default ~/.config/labstatus):
   viewer_pub.pem   public key of the status page (not secret)
   deploy_key       this machine's GitHub deploy key (generated here, never copied)
   projects.tsv     optional: <path prefix><TAB><project label> (else folder name)
+  gpu_cmd          optional: fallback GPU query command if host nvidia-smi fails
   notes.txt        optional free-text lines shown on the page (keep general)
 Usage: labstatus_push.py [--host NAME] [--dry-run]
 """
@@ -143,15 +144,27 @@ def top_jobs(n=8):
 
 
 def gpu():
-    if not shutil.which("nvidia-smi"):
+    """nvidia-smi on the host; if that fails, an optional fallback command in
+    gpu_cmd (one line, e.g. `apptainer exec --nv /path/x.sif nvidia-smi`)."""
+    q = ["--query-gpu=name,utilization.gpu,memory.used,memory.total", "--format=csv,noheader,nounits"]
+    cmds = []
+    if shutil.which("nvidia-smi"):
+        cmds.append(["nvidia-smi"])
+    fp = os.path.join(CFG, "gpu_cmd")
+    if os.path.exists(fp) and open(fp).read().strip():
+        cmds.append(open(fp).read().split())
+    if not cmds:
         return None
-    try:
-        out = sh(["nvidia-smi", "--query-gpu=name,utilization.gpu,memory.used,memory.total",
-                  "--format=csv,noheader,nounits"], timeout=15).decode().strip()
-        return [dict(zip(["name", "util", "mem_used", "mem_total"], [x.strip() for x in l.split(",")]))
-                for l in out.splitlines()]
-    except Exception:
-        return "unavailable"
+    for c in cmds:
+        try:
+            out = sh(c + q, timeout=60).decode().strip()
+            rows = [dict(zip(["name", "util", "mem_used", "mem_total"], [x.strip() for x in l.split(",")]))
+                    for l in out.splitlines() if l.count(",") == 3]
+            if rows:
+                return rows
+        except Exception:
+            pass
+    return "unavailable"
 
 
 def collect(host):

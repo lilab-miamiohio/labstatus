@@ -109,6 +109,7 @@ function card(name, s, err) {
   if (s.projects && s.projects.length) {
     h += `<div class="projs"><div class="ph">By project</div>` + s.projects.map(p => `<div class="prow"><span>${esc(p.project)}</span><span>${p.cores.toFixed(p.cores < 10 ? 1 : 0)} thr · ${esc(p.tools.join(", "))}</span></div>`).join("") + `</div>`;
   }
+  if (s.gpu === "unavailable") h += `<div class="row"><div class="lbl"><span>GPU</span><span>status unreadable (driver mismatch; reboot fixes)</span></div></div>`;
   if (s.jobs && s.jobs.length) {
     h += `<div class="jobs"><table>` + s.jobs.map(j => `<tr><td>${esc(j.cmd)}</td><td>${j.cpu.toFixed(0)}%</td><td>${GB(j.rss)} GB</td><td>${dur(j.etime)}</td><td>${esc(j.user)}</td></tr>`).join("") + `</table></div>`;
   } else h += `<div class="jobs">No busy jobs</div>`;
