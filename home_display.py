@@ -191,7 +191,7 @@ def main():
             cards.append(card(name, None, str(ex)))
     www = os.path.join(DIR, "www")
     os.makedirs(www, exist_ok=True)
-    page = PAGE.format(now=time.strftime("%a %-I:%M %p"), cards="".join(cards), wx=weather())
+    page = PAGE.format(now=time.strftime("%b %-d &middot; %a %-I:%M %p"), cards="".join(cards), wx=weather())
     fd, tmp = tempfile.mkstemp(dir=www)
     with os.fdopen(fd, "w") as f:
         f.write(page)

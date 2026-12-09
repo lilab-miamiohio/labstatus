@@ -150,7 +150,7 @@ async function refresh() {
   }
   document.getElementById("grid").innerHTML = html;
 }
-function tick() { document.getElementById("clock").textContent = new Date().toLocaleString([], {weekday:"short", hour:"numeric", minute:"2-digit"}); }
+function tick() { document.getElementById("clock").textContent = (d => d.toLocaleDateString([], {month:"short", day:"numeric"}) + " · " + d.toLocaleString([], {weekday:"short", hour:"numeric", minute:"2-digit"}))(new Date()); }
 async function start(pw, remember) {
   try { PRIV = await unlock(pw); } catch (e) { document.getElementById("err").textContent = "Wrong passphrase"; return; }
   if (remember) localStorage.setItem("labstatus_pw", pw);
