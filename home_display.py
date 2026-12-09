@@ -6,7 +6,7 @@ Fetches each machine's home.json from lilab-miamiohio/labstatus, decrypts it
 locally with this machine's own home_priv.pem, and writes a static
 www/index.html (meta refresh). Serve www/ on the home LAN with:
     python3 -m http.server 8080 --directory ~/.config/labstatus-home/www
-Contents: machine names, CPU/RAM/disk/GPU numbers, project labels only.
+Contents: machine names, CPU/RAM/disk/GPU numbers, project labels, busy program names.
 
 Usage:
   home_display.py --keygen   # once: create home_priv.pem / home_pub.pem
@@ -102,6 +102,14 @@ def card(name, s, err):
             out.append(f'<div class="p"><span class="r">{p["cores"]:.0f} thr</span>{e(p["project"])}</div>')
     else:
         out.append('<div class="ph">No busy projects</div>')
+    if s.get("jobs"):
+        out.append('<table class="j">')
+        for j in s["jobs"]:
+            et = j["etime"]
+            dur = f"{et // 60}m" if et < 3600 else f"{et / 3600:.1f}h" if et < 86400 else f"{et / 86400:.1f}d"
+            out.append(f'<tr><td>{e(j["cmd"][:16])}</td><td>{j["cpu"]:.0f}%</td><td>{j["rss"] / G:.0f}G</td>'
+                       f'<td>{dur}</td><td>{e(j["user"][:9])}</td></tr>')
+        out.append('</table>')
     out.append("</td>")
     return "".join(out)
 
@@ -122,6 +130,8 @@ td.bad{{border-left-color:#f85149}}
 .p{{font-size:18px;font-weight:bold;border-top:1px solid #2b323c;padding:2px 0}}
 .p .r{{font-weight:normal}}
 .f{{color:#8b95a1;font-size:13px;margin:6px 8px}}
+table.j{{width:100%;margin-top:6px;font-size:14px;color:#8b95a1;border-collapse:collapse}}
+table.j td{{padding:0 4px 0 0;white-space:nowrap}}
 </style></head><body>
 <h1>Li Lab status <span class="r" style="font-size:16px;font-weight:normal">{now}</span></h1>
 <table class="g"><tr>{cards}</tr></table>

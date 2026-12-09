@@ -196,10 +196,11 @@ def encrypt(data: bytes, pub="viewer_pub.pem") -> dict:
 
 
 def home_view(s):
-    """Stripped copy for the home display: numbers + project labels only
-    (no job/process names, no notes)."""
+    """Stripped copy for the home display: numbers, project labels and busy
+    program names (no arguments, paths or notes)."""
     h = {k: s[k] for k in ("host", "time", "ncpu", "busy", "mem_total", "mem_avail", "disks", "gpu")}
     h["projects"] = [{"project": p["project"], "cores": p["cores"]} for p in s.get("projects", [])]
+    h["jobs"] = [{k: j[k] for k in ("cmd", "cpu", "rss", "etime", "user")} for j in s.get("jobs", [])[:8]]
     return h
 
 
