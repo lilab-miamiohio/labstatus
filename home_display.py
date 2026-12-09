@@ -100,7 +100,13 @@ def card(name, s, err):
                 u = float(g["util"]); txt = f'{u:.0f}% &middot; '
             except ValueError:
                 u, txt = mp, ""
-            out.append(bar("GPU", f'{txt}{float(g["mem_used"]) / 1024:.1f} / {float(g["mem_total"]) / 1024:.0f} GB', u))
+            tt = ""
+            try:
+                tc = float(g.get("temp", ""))
+                tt = f' &middot; <span style="color:{"#f85149" if tc >= 85 else "#d29922" if tc >= 75 else "#8b95a1"}">{tc:.0f}&deg;C</span>'
+            except ValueError:
+                pass
+            out.append(bar("GPU", f'{txt}{float(g["mem_used"]) / 1024:.1f} / {float(g["mem_total"]) / 1024:.0f} GB{tt}', u))
     if s.get("projects"):
         out.append('<div class="ph">By project</div>')
         for p in s["projects"]:

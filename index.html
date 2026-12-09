@@ -107,7 +107,8 @@ function card(name, s, err) {
   for (const d of s.disks) { const p = d.used/d.size*100; h += bar("Disk " + esc(d.mount), `${p.toFixed(0)}% · ${TB(d.avail)} free`, p); }
   if (Array.isArray(s.gpu)) for (const g of s.gpu) {
     const mp = g.mem_used/g.mem_total*100, hasU = isFinite(parseFloat(g.util));
-    h += bar("GPU " + esc(g.name.replace("NVIDIA ","")), `${hasU ? g.util+"% · " : ""}${(g.mem_used/1024).toFixed(1)} / ${(g.mem_total/1024).toFixed(0)} GB mem`, hasU ? +g.util : mp);
+    const tC = parseFloat(g.temp), tTxt = isFinite(tC) ? ` · <span style="color:${tC >= 85 ? "var(--bad)" : tC >= 75 ? "var(--warn)" : "inherit"}">${tC.toFixed(0)}°C</span>` : "";
+    h += bar("GPU " + esc(g.name.replace("NVIDIA ","")), `${hasU ? g.util+"% · " : ""}${(g.mem_used/1024).toFixed(1)} / ${(g.mem_total/1024).toFixed(0)} GB${tTxt}`, hasU ? +g.util : mp);
   }
   if (s.projects && s.projects.length) {
     h += `<div class="projs"><div class="ph">By project</div>` + s.projects.map(p => `<div class="prow"><span>${esc(p.project)}</span><span>${p.cores.toFixed(p.cores < 10 ? 1 : 0)} thr · ${esc(p.tools.join(", "))}</span></div>`).join("") + `</div>`;

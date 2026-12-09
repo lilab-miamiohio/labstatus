@@ -147,7 +147,7 @@ def top_jobs(n=8):
 def gpu():
     """nvidia-smi on the host; if that fails, an optional fallback command in
     gpu_cmd (one line, e.g. `apptainer exec --nv /path/x.sif nvidia-smi`)."""
-    q = ["--query-gpu=name,utilization.gpu,memory.used,memory.total", "--format=csv,noheader,nounits"]
+    q = ["--query-gpu=name,utilization.gpu,memory.used,memory.total,temperature.gpu", "--format=csv,noheader,nounits"]
     cmds = []
     if shutil.which("nvidia-smi"):
         cmds.append(["nvidia-smi"])
@@ -159,8 +159,8 @@ def gpu():
     for c in cmds:
         try:
             out = sh(c + q, timeout=60).decode().strip()
-            rows = [dict(zip(["name", "util", "mem_used", "mem_total"], [x.strip() for x in l.split(",")]))
-                    for l in out.splitlines() if l.count(",") == 3]
+            rows = [dict(zip(["name", "util", "mem_used", "mem_total", "temp"], [x.strip() for x in l.split(",")]))
+                    for l in out.splitlines() if l.count(",") in (3, 4)]  # temp optional (fallbacks)
             if rows:
                 return rows
         except Exception:
