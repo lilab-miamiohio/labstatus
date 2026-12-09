@@ -7,6 +7,7 @@ locally with this machine's own home_priv.pem, and writes a static
 www/index.html (meta refresh). Serve www/ on the home LAN with:
     python3 -m http.server 8080 --directory ~/.config/labstatus-home/www
 Contents: machine names, CPU/RAM/disk/GPU numbers, project labels, busy program names.
+The "local" entry (this machine) is read directly and never leaves it.
 
 Usage:
   home_display.py --keygen   # once: create home_priv.pem / home_pub.pem
@@ -17,7 +18,8 @@ import base64, html, json, os, subprocess, sys, tempfile, time, urllib.request, 
 
 DIR = os.path.expanduser(os.environ.get("LABSTATUS_HOME_DIR", "~/.config/labstatus-home"))
 REPO = "lilab-miamiohio/labstatus"
-HOSTS = [("dynastes", "Dynastes"), ("lucanus", "Lucanus"), ("dorcus", "Dorcus")]
+# ("local", name) = this machine itself, read directly (needs labstatus_push.py next to this script)
+HOSTS = [("dynastes", "Dynastes"), ("lucanus", "Lucanus"), ("local", "Iris"), ("dorcus", "Dorcus")]
 PRIV = os.path.join(DIR, "home_priv.pem")
 G = 2 ** 30
 
@@ -35,6 +37,15 @@ def keygen():
     os.umask(old)
     run(["openssl", "pkey", "-in", PRIV, "-pubout", "-out", os.path.join(DIR, "home_pub.pem")])
     print(open(os.path.join(DIR, "home_pub.pem")).read())
+
+
+def local_status(name):
+    """Stats of this machine, read directly; nothing is sent anywhere."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    if here not in sys.path:
+        sys.path.insert(0, here)
+    import labstatus_push as L
+    return L.home_view(L.collect(name.lower()))
 
 
 def get(url):
@@ -157,20 +168,20 @@ PAGE = """<html><head><meta http-equiv="refresh" content="300">
 <meta name="viewport" content="width=device-width">
 <title>Li Lab status</title>
 <style>
-body{{background:#111418;color:#e8ebef;font-family:sans-serif;font-size:19px;margin:6px}}
-h1{{font-size:22px;margin:2px 4px 6px}} h2{{font-size:24px;margin:0}}
-table.g{{width:100%;border-spacing:8px 0}}
-td.c{{background:#1b2027;vertical-align:top;padding:8px 10px;border-left:6px solid #3fb950;width:33%}}
+body{{background:#111418;color:#e8ebef;font-family:sans-serif;font-size:{fs}px;margin:6px}}
+h1{{font-size:22px;margin:2px 4px 6px}} h2{{font-size:{h2}px;margin:0}}
+table.g{{width:100%;border-spacing:{gap}px 0}}
+td.c{{background:#1b2027;vertical-align:top;padding:{pad};border-left:6px solid #3fb950;width:{w}%}}
 td.bad{{border-left-color:#f85149}}
-.dim{{color:#8b95a1;font-size:15px;margin:0 0 4px}}
-.l{{margin-top:6px;font-size:17px}} .r{{float:right;color:#8b95a1}}
+.dim{{color:#8b95a1;font-size:{dim}px;margin:0 0 4px}}
+.l{{margin-top:6px;font-size:{l}px}} .r{{float:right;color:#8b95a1}}
 .b{{background:#2b323c;height:10px;margin-top:2px}} .b div{{height:10px;font-size:1px;line-height:1px}}
 .ph{{margin-top:10px;color:#8b95a1;font-size:14px;text-transform:uppercase}}
-.p{{font-size:18px;font-weight:bold;border-top:1px solid #2b323c;padding:2px 0}}
+.p{{font-size:{p}px;font-weight:bold;border-top:1px solid #2b323c;padding:2px 0}}
 .p .r{{font-weight:normal}}
 .f{{color:#8b95a1;font-size:13px;margin:6px 8px}}
 h1 b{{color:#e8ebef}}
-table.j{{width:100%;margin-top:6px;font-size:14px;color:#8b95a1;border-collapse:collapse}}
+table.j{{width:100%;margin-top:6px;font-size:{j}px;color:#8b95a1;border-collapse:collapse}}
 table.j td{{padding:0 4px 0 0;white-space:nowrap}}
 </style></head><body>
 <h1>Li Lab status <span class="r" style="font-size:16px;font-weight:normal">{wx} &nbsp; {now}</span></h1>
@@ -186,12 +197,16 @@ def main():
     cards = []
     for h, name in HOSTS:
         try:
-            cards.append(card(name, fetch(h), None))
+            cards.append(card(name, local_status(name) if h == "local" else fetch(h), None))
         except Exception as ex:  # one machine failing must not blank the page
             cards.append(card(name, None, str(ex)))
     www = os.path.join(DIR, "www")
     os.makedirs(www, exist_ok=True)
-    page = PAGE.format(now=time.strftime("%b %-d &middot; %a %-I:%M %p"), cards="".join(cards), wx=weather())
+    n = len(HOSTS)
+    sz = (dict(fs=19, h2=24, gap=8, pad="8px 10px", dim=15, l=17, p=18, j=14) if n <= 3 else
+          dict(fs=16, h2=20, gap=5, pad="6px 7px", dim=13, l=14, p=15, j=12))
+    page = PAGE.format(now=time.strftime("%b %-d &middot; %a %-I:%M %p"), cards="".join(cards), wx=weather(),
+                       w=100 // n, **sz)
     fd, tmp = tempfile.mkstemp(dir=www)
     with os.fdopen(fd, "w") as f:
         f.write(page)
