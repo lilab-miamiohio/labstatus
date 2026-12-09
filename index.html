@@ -69,7 +69,11 @@ async function decryptBlob(b) {
   return JSON.parse(new TextDecoder().decode(pt));
 }
 async function fetchHost(h) {
-  const r = await fetch(`https://raw.githubusercontent.com/${REPO}/data-${h}/status.json?t=${Date.now()}`, {cache:"no-store"});
+  // GitHub API (60 s cache) first; raw CDN (~5 min cache) as fallback if rate-limited
+  let r = await fetch(`https://api.github.com/repos/${REPO}/contents/status.json?ref=data-${h}`, {cache:"no-store"});
+  if (r.status === 404) return null;
+  if (r.ok) { const j = await r.json(); return decryptBlob(JSON.parse(atob(j.content.replace(/\n/g, "")))); }
+  r = await fetch(`https://raw.githubusercontent.com/${REPO}/data-${h}/status.json?t=${Date.now()}`, {cache:"no-store"});
   if (r.status === 404) return null;
   if (!r.ok) throw new Error("HTTP " + r.status);
   return decryptBlob(await r.json());
