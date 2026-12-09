@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Li Lab status</title>
+<style>
+  :root { --bg:#111418; --card:#1b2027; --fg:#e8ebef; --dim:#8b95a1; --ok:#3fb950; --warn:#d29922; --bad:#f85149; --bar:#2b323c; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:18px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  header { display:flex; justify-content:space-between; align-items:baseline; padding:14px 20px 4px; }
+  header h1 { font-size:1.4rem; margin:0; font-weight:600; }
+  #clock { color:var(--dim); font-size:1rem; }
+  #grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); gap:14px; padding:12px 20px 20px; }
+  .card { background:var(--card); border-radius:12px; padding:14px 16px; border-left:6px solid var(--ok); }
+  .card.stale { border-left-color:var(--bad); opacity:.8; }
+  .card.warn { border-left-color:var(--warn); }
+  .card h2 { margin:0 0 2px; font-size:1.35rem; display:flex; justify-content:space-between; align-items:baseline; }
+  .card h2 small { font-size:.85rem; color:var(--dim); font-weight:400; }
+  .row { margin:8px 0 0; }
+  .lbl { display:flex; justify-content:space-between; font-size:.95rem; }
+  .lbl span:last-child { color:var(--dim); }
+  .bar { height:12px; background:var(--bar); border-radius:6px; overflow:hidden; margin-top:3px; }
+  .bar > div { height:100%; background:var(--ok); }
+  .bar > div.warn { background:var(--warn); } .bar > div.bad { background:var(--bad); }
+  .jobs { margin-top:10px; font-size:.85rem; color:var(--dim); }
+  .jobs table { width:100%; border-collapse:collapse; }
+  .jobs td { padding:1px 4px 1px 0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:150px; }
+  .notes { white-space:pre-wrap; font-size:1rem; }
+  .missing { color:var(--dim); font-size:1rem; margin-top:6px; }
+  #login { max-width:380px; margin:18vh auto; text-align:center; }
+  #login input { font-size:1.2rem; padding:10px; width:100%; border-radius:8px; border:1px solid #444; background:#0b0d10; color:var(--fg); }
+  #login button, #forget { font-size:1.1rem; margin-top:12px; padding:9px 22px; border-radius:8px; border:0; background:#2f81f7; color:#fff; }
+  #forget { background:transparent; color:var(--dim); font-size:.8rem; padding:4px; margin:0; }
+  #err { color:var(--bad); min-height:1.4em; margin-top:10px; }
+</style>
+</head>
+<body>
+<div id="login">
+  <h1>Li Lab status</h1>
+  <input id="pw" type="password" placeholder="Passphrase" autocomplete="current-password">
+  <br><button id="go">Unlock</button>
+  <div id="err"></div>
+</div>
+<div id="app" hidden>
+  <header><h1>Li Lab status</h1><div><span id="clock"></span> <button id="forget" title="Forget passphrase on this device">lock</button></div></header>
+  <div id="grid"></div>
+</div>
+<script>
+const WRAPPED = {"salt": "nzQgGxkaGDXXaXUV7sMStg==", "iv": "d1Z4fCnyryrf6Lyv", "iter": 600000, "ct": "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"};
+const REPO = "lilab-miamiohio/labstatus";
+const HOSTS = [["dynastes","Dynastes"],["lucanus","Lucanus"],["dorcus","Dorcus"]];
+const STALE_MIN = 25, REFRESH_MS = 5*60*1000;
+const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+let PRIV = null;
+
+async function unlock(pw) {
+  const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(pw), "PBKDF2", false, ["deriveKey"]);
+  const k = await crypto.subtle.deriveKey({name:"PBKDF2", salt:b64(WRAPPED.salt), iterations:WRAPPED.iter, hash:"SHA-256"},
+                                          base, {name:"AES-GCM", length:256}, false, ["decrypt"]);
+  const der = await crypto.subtle.decrypt({name:"AES-GCM", iv:b64(WRAPPED.iv)}, k, b64(WRAPPED.ct));
+  return crypto.subtle.importKey("pkcs8", der, {name:"RSA-OAEP", hash:"SHA-256"}, false, ["decrypt"]);
+}
+async function decryptBlob(b) {
+  const raw = await crypto.subtle.decrypt({name:"RSA-OAEP"}, PRIV, b64(b.k));
+  const k = await crypto.subtle.importKey("raw", raw, {name:"AES-CBC"}, false, ["decrypt"]);
+  const pt = await crypto.subtle.decrypt({name:"AES-CBC", iv:b64(b.iv)}, k, b64(b.ct));
+  return JSON.parse(new TextDecoder().decode(pt));
+}
+async function fetchHost(h) {
+  const r = await fetch(`https://raw.githubusercontent.com/${REPO}/data-${h}/status.json?t=${Date.now()}`, {cache:"no-store"});
+  if (r.status === 404) return null;
+  if (!r.ok) throw new Error("HTTP " + r.status);
+  return decryptBlob(await r.json());
+}
+const GB = x => (x/2**30).toFixed(0);
+const TB = x => x >= 2**40 ? (x/2**40).toFixed(1)+" TB" : GB(x)+" GB";
+const cls = p => p >= 90 ? "bad" : p >= 80 ? "warn" : "";
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const ago = s => { const m = Math.round((Date.now()/1000 - s)/60); return m < 1 ? "just now" : m < 60 ? m+" min ago" : m < 1440 ? Math.round(m/60)+" h ago" : Math.round(m/1440)+" d ago"; };
+const dur = s => s < 3600 ? Math.round(s/60)+"m" : s < 86400 ? (s/3600).toFixed(1)+"h" : (s/86400).toFixed(1)+"d";
+function bar(label, right, pct) {
+  return `<div class="row"><div class="lbl"><span>${label}</span><span>${right}</span></div>
+          <div class="bar"><div class="${cls(pct)}" style="width:${Math.min(100,pct).toFixed(1)}%"></div></div></div>`;
+}
+function card(name, s, err) {
+  if (err) return `<div class="card stale"><h2>${name}</h2><div class="missing">Could not load (${esc(err)})</div></div>`;
+  if (!s) return `<div class="card stale"><h2>${name}</h2><div class="missing">Not reporting yet</div></div>`;
+  const stale = (Date.now()/1000 - s.time) > STALE_MIN*60;
+  const busyCores = s.busy * s.ncpu, cpuPct = s.busy*100;
+  const memUsed = s.mem_total - s.mem_avail, memPct = memUsed/s.mem_total*100;
+  const diskMax = Math.max(0, ...s.disks.map(d => d.used/d.size*100));
+  let h = `<div class="card ${stale ? "stale" : (diskMax>=80||memPct>=90) ? "warn" : ""}">
+    <h2>${name} <small>${stale ? "⚠ no update " : "updated "}${ago(s.time)}</small></h2>`;
+  h += bar("CPU", `${busyCores.toFixed(0)} / ${s.ncpu} threads busy`, cpuPct);
+  h += bar("RAM", `${GB(memUsed)} / ${GB(s.mem_total)} GB used`, memPct);
+  for (const d of s.disks) { const p = d.used/d.size*100; h += bar("Disk " + esc(d.mount), `${p.toFixed(0)}% · ${TB(d.avail)} free`, p); }
+  if (Array.isArray(s.gpu)) for (const g of s.gpu) h += bar("GPU " + esc(g.name.replace("NVIDIA ","")), `${g.util}% · ${(g.mem_used/1024).toFixed(1)} / ${(g.mem_total/1024).toFixed(0)} GB`, +g.util);
+  if (s.jobs && s.jobs.length) {
+    h += `<div class="jobs"><table>` + s.jobs.map(j => `<tr><td>${esc(j.cmd)}</td><td>${j.cpu.toFixed(0)}%</td><td>${GB(j.rss)} GB</td><td>${dur(j.etime)}</td><td>${esc(j.user)}</td></tr>`).join("") + `</table></div>`;
+  } else h += `<div class="jobs">No busy jobs</div>`;
+  return h + `</div>`;
+}
+async function refresh() {
+  const res = await Promise.all(HOSTS.map(([h]) => fetchHost(h).then(s => [s,null], e => [null, e.message])));
+  let html = res.map(([s,e], i) => card(HOSTS[i][1], s, e)).join("");
+  const notes = res.map(([s]) => s && s.notes && s.notes.trim()).filter(Boolean).join("\n");
+  if (notes) html += `<div class="card"><h2>Projects</h2><div class="notes">${esc(notes)}</div></div>`;
+  document.getElementById("grid").innerHTML = html;
+}
+function tick() { document.getElementById("clock").textContent = new Date().toLocaleString([], {weekday:"short", hour:"numeric", minute:"2-digit"}); }
+async function start(pw, remember) {
+  try { PRIV = await unlock(pw); } catch (e) { document.getElementById("err").textContent = "Wrong passphrase"; return; }
+  if (remember) localStorage.setItem("labstatus_pw", pw);
+  document.getElementById("login").hidden = true; document.getElementById("app").hidden = false;
+  tick(); setInterval(tick, 30000);
+  await refresh(); setInterval(refresh, REFRESH_MS);
+  try { if (navigator.wakeLock) { let wl = await navigator.wakeLock.request("screen");
+        document.addEventListener("visibilitychange", async () => { if (document.visibilityState === "visible") wl = await navigator.wakeLock.request("screen"); }); } } catch (e) {}
+}
+document.getElementById("go").onclick = () => start(document.getElementById("pw").value, true);
+document.getElementById("pw").onkeydown = e => { if (e.key === "Enter") document.getElementById("go").click(); };
+document.getElementById("forget").onclick = () => { localStorage.removeItem("labstatus_pw"); location.reload(); };
+const saved = localStorage.getItem("labstatus_pw"); if (saved) start(saved, false);
+</script>
+</body>
+</html>
