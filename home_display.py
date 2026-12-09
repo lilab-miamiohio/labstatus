@@ -98,13 +98,13 @@ def card(name, s, err):
             mp = float(g["mem_used"]) / float(g["mem_total"]) * 100
             try:
                 u = float(g["util"]); txt = f'{u:.0f}% &middot; '
-            except ValueError:
+            except (TypeError, ValueError, KeyError):
                 u, txt = mp, ""
             tt = ""
             try:
                 tc = float(g.get("temp", ""))
                 tt = f' &middot; <span style="color:{"#f85149" if tc >= 85 else "#d29922" if tc >= 75 else "#8b95a1"}">{tc:.0f}&deg;C</span>'
-            except ValueError:
+            except (TypeError, ValueError):
                 pass
             out.append(bar("GPU", f'{txt}{float(g["mem_used"]) / 1024:.1f} / {float(g["mem_total"]) / 1024:.0f} GB{tt}', u))
     if s.get("projects"):
@@ -117,7 +117,7 @@ def card(name, s, err):
         out.append('<table class="j">')
         for j in s["jobs"]:
             et = j["etime"]
-            dur = "<1m" if et < 60 else f"{et // 60}m" if et < 3600 else f"{et / 3600:.1f}h" if et < 86400 else f"{et / 86400:.1f}d"
+            dur = "&lt;1m" if et < 60 else f"{et // 60}m" if et < 3600 else f"{et / 3600:.1f}h" if et < 86400 else f"{et / 86400:.1f}d"
             gb = j["rss"] / G
             mem = f"{gb:.0f}G" if gb >= 10 else f"{gb:.1f}G" if gb >= 0.1 else f"{j['rss'] / 2**20:.0f}M"
             out.append(f'<tr><td>{e(j["cmd"][:16])}</td><td>{j["cpu"]:.0f}%</td><td>{mem}</td>'
