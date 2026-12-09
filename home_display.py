@@ -17,7 +17,7 @@ import base64, html, json, os, subprocess, sys, tempfile, time, urllib.request, 
 
 DIR = os.path.expanduser(os.environ.get("LABSTATUS_HOME_DIR", "~/.config/labstatus-home"))
 REPO = "lilab-miamiohio/labstatus"
-HOSTS = [("dynastes", "Dynastes"), ("lucanus", "Lucanus"), ("dorcus", "Dorcus")]
+HOSTS = [("dynastes", "Dynastes"), ("lucanus", "Lucanus"), ("dorcus", "Dorcus"), ("platycerus", "Platycerus")]
 PRIV = os.path.join(DIR, "home_priv.pem")
 G = 2 ** 30
 
@@ -131,19 +131,19 @@ PAGE = """<html><head><meta http-equiv="refresh" content="300">
 <meta name="viewport" content="width=device-width">
 <title>Li Lab status</title>
 <style>
-body{{background:#111418;color:#e8ebef;font-family:sans-serif;font-size:19px;margin:6px}}
-h1{{font-size:22px;margin:2px 4px 6px}} h2{{font-size:24px;margin:0}}
-table.g{{width:100%;border-spacing:8px 0}}
-td.c{{background:#1b2027;vertical-align:top;padding:8px 10px;border-left:6px solid #3fb950;width:33%}}
+body{{background:#111418;color:#e8ebef;font-family:sans-serif;font-size:16px;margin:4px}}
+h1{{font-size:22px;margin:2px 4px 6px}} h2{{font-size:20px;margin:0}}
+table.g{{width:100%;border-spacing:5px 0}}
+td.c{{background:#1b2027;vertical-align:top;padding:6px 7px;border-left:6px solid #3fb950;width:25%}}
 td.bad{{border-left-color:#f85149}}
-.dim{{color:#8b95a1;font-size:15px;margin:0 0 4px}}
-.l{{margin-top:6px;font-size:17px}} .r{{float:right;color:#8b95a1}}
+.dim{{color:#8b95a1;font-size:13px;margin:0 0 4px}}
+.l{{margin-top:5px;font-size:14px}} .r{{float:right;color:#8b95a1}}
 .b{{background:#2b323c;height:10px;margin-top:2px}} .b div{{height:10px;font-size:1px;line-height:1px}}
 .ph{{margin-top:10px;color:#8b95a1;font-size:14px;text-transform:uppercase}}
-.p{{font-size:18px;font-weight:bold;border-top:1px solid #2b323c;padding:2px 0}}
+.p{{font-size:15px;font-weight:bold;border-top:1px solid #2b323c;padding:2px 0}}
 .p .r{{font-weight:normal}}
 .f{{color:#8b95a1;font-size:13px;margin:6px 8px}}
-table.j{{width:100%;margin-top:6px;font-size:14px;color:#8b95a1;border-collapse:collapse}}
+table.j{{width:100%;margin-top:5px;font-size:12px;color:#8b95a1;border-collapse:collapse}}
 table.j td{{padding:0 4px 0 0;white-space:nowrap}}
 </style></head><body>
 <h1>Li Lab status <span class="r" style="font-size:16px;font-weight:normal">{now}</span></h1>
