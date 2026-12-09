@@ -29,10 +29,11 @@
   .jobs td { padding:1px 4px 1px 0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:150px; }
   .notes { white-space:pre-wrap; font-size:1rem; }
   .card.wide { grid-column:1/-1; }
-  .pn { padding:7px 0; border-top:1px solid #2b323c; }
+  .pn { padding:3px 0; border-top:1px solid #2b323c; font-size:.8rem; line-height:1.3; color:#c9d1d9; }
   .pn:first-of-type { border-top:0; }
-  .pnh { display:flex; justify-content:space-between; gap:10px; }
-  .pnh span { color:var(--dim); font-size:.85rem; white-space:nowrap; }
+  .pn b { color:var(--fg); }
+  .pm { float:right; color:var(--dim); font-size:.72rem; margin-left:10px; white-space:nowrap; }
+  .card.wide h2 { font-size:1rem; margin-bottom:4px; }
   .projs { margin-top:12px; }
   .ph { font-size:.8rem; text-transform:uppercase; letter-spacing:.05em; color:var(--dim); margin-bottom:3px; }
   .prow { display:flex; justify-content:space-between; font-size:1rem; padding:2px 0; border-top:1px solid #2b323c; }
@@ -133,7 +134,7 @@ async function refresh() {
   const notes = res.map(([s]) => s && s.notes && s.notes.trim()).filter(Boolean).join("\n");
   if (pn.length || notes) {
     html += `<div class="card wide"><h2>Projects</h2>` + pn.map(n =>
-      `<div class="pn"><div class="pnh"><b>${esc(n.project)}</b><span>${esc(n.machine)} · ${ago(n.time)}</span></div><div>${esc(n.text)}</div></div>`).join("") +
+      `<div class="pn"><span class="pm">${esc(n.machine)} · ${ago(n.time)}</span><b>${esc(n.project)}:</b> ${esc(n.text)}</div>`).join("") +
       (notes ? `<div class="notes">${esc(notes)}</div>` : "") + `</div>`;
   }
   document.getElementById("grid").innerHTML = html;
