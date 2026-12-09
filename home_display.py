@@ -62,6 +62,32 @@ def fetch(h):
     return json.loads(pt)
 
 
+WMO = {0: "Clear", 1: "Mostly clear", 2: "Partly cloudy", 3: "Overcast", 45: "Fog", 48: "Freezing fog",
+       51: "Light drizzle", 53: "Drizzle", 55: "Heavy drizzle", 56: "Freezing drizzle", 57: "Freezing drizzle",
+       61: "Light rain", 63: "Rain", 65: "Heavy rain", 66: "Freezing rain", 67: "Freezing rain",
+       71: "Light snow", 73: "Snow", 75: "Heavy snow", 77: "Snow grains", 80: "Rain showers", 81: "Rain showers",
+       82: "Heavy showers", 85: "Snow showers", 86: "Heavy snow showers", 95: "Thunderstorm",
+       96: "Thunderstorm, hail", 99: "Thunderstorm, hail"}
+WX_URL = ("https://api.open-meteo.com/v1/forecast?latitude=39.10&longitude=-84.51"
+          "&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min,"
+          "weather_code,precipitation_probability_max&timezone=America%2FNew_York&forecast_days=1")
+
+
+def weather():
+    """Cincinnati weather in Celsius (Open-Meteo, no key). Empty string on any failure."""
+    try:
+        w = json.loads(get(WX_URL))
+        d, c = w["daily"], w["current"]
+        txt = (f'Cincinnati <b>{round(c["temperature_2m"])}&deg;C</b> &middot; {WMO.get(c["weather_code"], "")}'
+               f' &middot; today {round(d["temperature_2m_min"][0])}&ndash;{round(d["temperature_2m_max"][0])}&deg;C')
+        p = d.get("precipitation_probability_max", [None])[0]
+        if p is not None and p >= 30:
+            txt += f" &middot; {p}% rain/snow"
+        return txt
+    except Exception:
+        return ""
+
+
 def color(p):
     return "#f85149" if p >= 90 else "#d29922" if p >= 80 else "#3fb950"
 
@@ -143,10 +169,11 @@ td.bad{{border-left-color:#f85149}}
 .p{{font-size:18px;font-weight:bold;border-top:1px solid #2b323c;padding:2px 0}}
 .p .r{{font-weight:normal}}
 .f{{color:#8b95a1;font-size:13px;margin:6px 8px}}
+h1 b{{color:#e8ebef}}
 table.j{{width:100%;margin-top:6px;font-size:14px;color:#8b95a1;border-collapse:collapse}}
 table.j td{{padding:0 4px 0 0;white-space:nowrap}}
 </style></head><body>
-<h1>Li Lab status <span class="r" style="font-size:16px;font-weight:normal">{now}</span></h1>
+<h1>Li Lab status <span class="r" style="font-size:16px;font-weight:normal">{wx} &nbsp; {now}</span></h1>
 <table class="g"><tr>{cards}</tr></table>
 <div class="f">Page made {now}; refreshes every 5 min. Machines report every 10 min.</div>
 </body></html>
@@ -164,7 +191,7 @@ def main():
             cards.append(card(name, None, str(ex)))
     www = os.path.join(DIR, "www")
     os.makedirs(www, exist_ok=True)
-    page = PAGE.format(now=time.strftime("%a %-I:%M %p"), cards="".join(cards))
+    page = PAGE.format(now=time.strftime("%a %-I:%M %p"), cards="".join(cards), wx=weather())
     fd, tmp = tempfile.mkstemp(dir=www)
     with os.fdopen(fd, "w") as f:
         f.write(page)

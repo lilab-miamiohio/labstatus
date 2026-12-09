@@ -12,6 +12,8 @@
   header { display:flex; justify-content:space-between; align-items:baseline; padding:14px 20px 4px; }
   header h1 { font-size:1.4rem; margin:0; font-weight:600; }
   #clock { color:var(--dim); font-size:1rem; }
+  #wx { color:var(--dim); font-size:1rem; margin-right:14px; }
+  #wx b { color:var(--fg); }
   #grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); gap:14px; padding:12px 20px 20px; }
   .card { background:var(--card); border-radius:12px; padding:14px 16px; border-left:6px solid var(--ok); }
   .card.stale { border-left-color:var(--bad); opacity:.8; }
@@ -55,7 +57,7 @@
   <div id="err"></div>
 </div>
 <div id="app" hidden>
-  <header><h1>Li Lab status</h1><div><span id="clock"></span> <button id="forget" title="Forget passphrase on this device">lock</button></div></header>
+  <header><h1>Li Lab status</h1><div><span id="wx"></span> <span id="clock"></span> <button id="forget" title="Forget passphrase on this device">lock</button></div></header>
   <div id="grid"></div>
 </div>
 <script>
@@ -63,6 +65,15 @@ const WRAPPED = {"salt": "NUaiWC9F3E6U1kJvWCKFMA==", "iv": "6B9Jy0QR94qw1cOT", "
 const REPO = "lilab-miamiohio/labstatus";
 const HOSTS = [["dynastes","Dynastes"],["lucanus","Lucanus"],["dorcus","Dorcus"],["platycerus","Platycerus"]];
 const STALE_MIN = 25, REFRESH_MS = 5*60*1000;
+const WMO = {0:"Clear",1:"Mostly clear",2:"Partly cloudy",3:"Overcast",45:"Fog",48:"Freezing fog",51:"Light drizzle",53:"Drizzle",55:"Heavy drizzle",56:"Freezing drizzle",57:"Freezing drizzle",61:"Light rain",63:"Rain",65:"Heavy rain",66:"Freezing rain",67:"Freezing rain",71:"Light snow",73:"Snow",75:"Heavy snow",77:"Snow grains",80:"Rain showers",81:"Rain showers",82:"Heavy showers",85:"Snow showers",86:"Heavy snow showers",95:"Thunderstorm",96:"Thunderstorm, hail",99:"Thunderstorm, hail"};
+const WX_URL = "https://api.open-meteo.com/v1/forecast?latitude=39.10&longitude=-84.51&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min,weather_code,precipitation_probability_max&timezone=America%2FNew_York&forecast_days=1";
+async function weather() {
+  try {
+    const w = await (await fetch(WX_URL, {cache:"no-store"})).json();
+    const d = w.daily;
+    document.getElementById("wx").innerHTML = `Cincinnati <b>${Math.round(w.current.temperature_2m)}°C</b> · ${WMO[w.current.weather_code] || ""} · today ${Math.round(d.temperature_2m_min[0])}–${Math.round(d.temperature_2m_max[0])}°C` + (d.precipitation_probability_max[0] >= 30 ? ` · ${d.precipitation_probability_max[0]}% rain/snow` : "");
+  } catch (e) { document.getElementById("wx").textContent = ""; }
+}
 const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
 let PRIV = null;
 
@@ -145,6 +156,7 @@ async function start(pw, remember) {
   if (remember) localStorage.setItem("labstatus_pw", pw);
   document.getElementById("login").hidden = true; document.getElementById("app").hidden = false;
   tick(); setInterval(tick, 30000);
+  weather(); setInterval(weather, 30*60*1000);
   await refresh(); setInterval(refresh, REFRESH_MS);
   try { if (navigator.wakeLock) { let wl = await navigator.wakeLock.request("screen");
         document.addEventListener("visibilitychange", async () => { if (document.visibilityState === "visible") wl = await navigator.wakeLock.request("screen"); }); } } catch (e) {}
