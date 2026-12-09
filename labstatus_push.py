@@ -10,6 +10,7 @@ Config dir (default ~/.config/labstatus):
   projects.tsv     optional: <path prefix><TAB><project label> (else folder name)
   gpu_cmd          optional: fallback GPU query command if host nvidia-smi fails
   home_pub.pem     optional: public key of the home display; adds home.json (numbers + project labels)
+  notes.d/*.txt    optional: one file per project, one line "Project: status" (GitHub page only)
   notes.txt        optional free-text lines shown on the page (keep general)
 Usage: labstatus_push.py [--host NAME] [--dry-run]
 """
@@ -171,6 +172,19 @@ def gpu():
 def collect(host):
     busy, cores = sample()
     tot, avail = meminfo()
+    pnotes = []  # notes.d/<project>.txt: one line per project, written by that project's session
+    nd = os.path.join(CFG, "notes.d")
+    if os.path.isdir(nd):
+        for fn in sorted(os.listdir(nd)):
+            fp = os.path.join(nd, fn)
+            if fn.endswith(".txt") and os.path.isfile(fp):
+                lines = [l.strip() for l in open(fp, errors="replace") if l.strip()]
+                if lines:
+                    name, _, text = lines[0].partition(":")
+                    if not text:
+                        name, text = fn[:-4].replace("_", " "), lines[0]
+                    pnotes.append({"project": name.strip()[:40], "text": text.strip()[:300],
+                                   "time": int(os.path.getmtime(fp))})
     notes = ""
     np = os.path.join(CFG, "notes.txt")
     if os.path.exists(np):
@@ -180,7 +194,7 @@ def collect(host):
         "load": os.getloadavg(), "busy": round(busy, 3),
         "projects": projects(cores),
         "mem_total": tot, "mem_avail": avail, "disks": disks(),
-        "jobs": top_jobs(), "gpu": gpu(), "notes": notes,
+        "jobs": top_jobs(), "gpu": gpu(), "notes": notes, "pnotes": pnotes,
         "uptime": float(open("/proc/uptime").read().split()[0]),
     }
 

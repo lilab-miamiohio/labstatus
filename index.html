@@ -28,6 +28,11 @@
   .jobs table { width:100%; border-collapse:collapse; }
   .jobs td { padding:1px 4px 1px 0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:150px; }
   .notes { white-space:pre-wrap; font-size:1rem; }
+  .card.wide { grid-column:1/-1; }
+  .pn { padding:7px 0; border-top:1px solid #2b323c; }
+  .pn:first-of-type { border-top:0; }
+  .pnh { display:flex; justify-content:space-between; gap:10px; }
+  .pnh span { color:var(--dim); font-size:.85rem; white-space:nowrap; }
   .projs { margin-top:12px; }
   .ph { font-size:.8rem; text-transform:uppercase; letter-spacing:.05em; color:var(--dim); margin-bottom:3px; }
   .prow { display:flex; justify-content:space-between; font-size:1rem; padding:2px 0; border-top:1px solid #2b323c; }
@@ -122,8 +127,15 @@ function card(name, s, err) {
 async function refresh() {
   const res = await Promise.all(HOSTS.map(([h]) => fetchHost(h).then(s => [s,null], e => [null, e.message])));
   let html = res.map(([s,e], i) => card(HOSTS[i][1], s, e)).join("");
+  const pn = [];
+  res.forEach(([s], i) => { if (s && s.pnotes) s.pnotes.forEach(n => pn.push(Object.assign({machine: HOSTS[i][1]}, n))); });
+  pn.sort((a, b) => b.time - a.time);
   const notes = res.map(([s]) => s && s.notes && s.notes.trim()).filter(Boolean).join("\n");
-  if (notes) html += `<div class="card"><h2>Projects</h2><div class="notes">${esc(notes)}</div></div>`;
+  if (pn.length || notes) {
+    html += `<div class="card wide"><h2>Projects</h2>` + pn.map(n =>
+      `<div class="pn"><div class="pnh"><b>${esc(n.project)}</b><span>${esc(n.machine)} · ${ago(n.time)}</span></div><div>${esc(n.text)}</div></div>`).join("") +
+      (notes ? `<div class="notes">${esc(notes)}</div>` : "") + `</div>`;
+  }
   document.getElementById("grid").innerHTML = html;
 }
 function tick() { document.getElementById("clock").textContent = new Date().toLocaleString([], {weekday:"short", hour:"numeric", minute:"2-digit"}); }
