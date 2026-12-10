@@ -16,6 +16,8 @@
   #wx b { color:var(--fg); }
   #grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); gap:14px; padding:12px 20px 20px; }
   .card { background:var(--card); border-radius:12px; padding:14px 16px; border-left:6px solid var(--ok); }
+  .card.iris { border-left-color:#2bb3c0; background:#172a2f; }
+  .card.iris h2 { color:#5fd4df; }
   .card.stale { border-left-color:var(--bad); opacity:.8; }
   .card.warn { border-left-color:var(--warn); }
   .card h2 { margin:0 0 2px; font-size:1.35rem; display:flex; justify-content:space-between; align-items:baseline; }
@@ -121,7 +123,7 @@ function card(name, s, err) {
   const busyCores = s.busy * s.ncpu, cpuPct = s.busy*100;
   const memUsed = s.mem_total - s.mem_avail, memPct = memUsed/s.mem_total*100;
   const diskMax = Math.max(0, ...s.disks.map(d => d.used/d.size*100));
-  let h = `<div class="card ${stale ? "stale" : (diskMax>=80||memPct>=90) ? "warn" : ""}">
+  let h = `<div class="card${name === "Iris" ? " iris" : ""} ${stale ? "stale" : (diskMax>=80||memPct>=90) ? "warn" : ""}">
     <h2>${name} <small>${stale ? "⚠ no update " : "updated "}${ago(s.time)}</small></h2>`;
   if (!stale && s.uptime && s.uptime < 6*3600) h += `<div class="reboot">↻ Restarted ${ago(s.time - s.uptime)} (${clock(s.time - s.uptime)}): power loss or reboot</div>`;
   h += bar("CPU", `${busyCores.toFixed(0)} / ${s.ncpu} threads busy`, cpuPct);
