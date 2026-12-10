@@ -1,0 +1,41 @@
+# Emails Dr. Li (via a GitHub issue notification) when a lab machine stops
+# reporting. Reads only the time of each data-<host> branch's last commit;
+# never touches the encrypted contents.
+name: offline-alert
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+permissions:
+  issues: write
+  contents: read
+concurrency: offline-alert
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check each machine's last report
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          HOSTS: "dynastes lucanus dorcus platycerus iris"
+          LIMIT_MIN: "35"
+        run: |
+          now=$(date -u +%s)
+          for h in $HOSTS; do
+            name="$(tr '[:lower:]' '[:upper:]' <<< "${h:0:1}")${h:1}"
+            title="⚠ $name not reporting"
+            last=$(gh api "repos/$REPO/branches/data-$h" --jq .commit.commit.committer.date 2>/dev/null) || { echo "$h: no branch, skip"; continue; }
+            age=$(( (now - $(date -u -d "$last" +%s)) / 60 ))
+            open_issue=$(gh issue list -R "$REPO" --state open --label offline --search "\"$title\" in:title" --json number --jq '.[0].number // empty')
+            local_time=$(TZ=America/New_York date -d "$last" '+%a %b %-d, %-I:%M %p %Z')
+            echo "$h: last report $last ($age min ago); open issue: ${open_issue:-none}"
+            if [ "$age" -gt "$LIMIT_MIN" ] && [ -z "$open_issue" ]; then
+              gh issue create -R "$REPO" --label offline --title "$title" --body "@lilab-miamiohio **$name** has not reported since **$local_time** ($age min). Possible power outage, network loss or crash — please check on site.
+
+          Status page: https://lilab-miamiohio.github.io/labstatus/
+          This issue closes itself when $name reports again."
+            elif [ "$age" -le "$LIMIT_MIN" ] && [ -n "$open_issue" ]; then
+              gh issue close -R "$REPO" "$open_issue" --comment "✅ $name is reporting again (last report $local_time)."
+            fi
+          done

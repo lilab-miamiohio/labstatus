@@ -143,9 +143,12 @@ function card(name, s, err) {
 }
 async function refresh() {
   const res = await Promise.all(HOSTS.map(([h]) => fetchHost(h).then(s => [s,null], e => [null, e.message])));
+  // Demo: ?demo=dorcus pretends that machine went silent 40 min ago (display only)
+  const demo = new URLSearchParams(location.search).get("demo");
+  res.forEach(([s], i) => { if (s && HOSTS[i][0] === demo) s.time = Date.now()/1000 - 40*60; });
   let html = res.map(([s,e], i) => card(HOSTS[i][1], s, e)).join("");
   const down = res.map(([s], i) => s && (Date.now()/1000 - s.time) > STALE_MIN*60 ? `<b>${HOSTS[i][1]}</b>: last heard ${clock(s.time)} (${ago(s.time)})` : null).filter(Boolean);
-  if (down.length) html = `<div class="alert">⚠ <b>Machine${down.length>1?"s":""} not reporting</b> — possible power outage, network loss or crash. Check on site.<br>${down.join("<br>")}</div>` + html;
+  if (down.length) html = `<div class="alert">⚠ <b>Machine${down.length>1?"s":""} not reporting</b> — possible power outage, network loss or crash. Check on site.${demo ? " <i>(DEMO — not real)</i>" : ""}<br>${down.join("<br>")}</div>` + html;
   const pn = [];
   res.forEach(([s], i) => { if (s && s.pnotes) s.pnotes.forEach(n => pn.push(Object.assign({machine: HOSTS[i][1]}, n))); });
   pn.sort((a, b) => b.time - a.time);
