@@ -181,11 +181,13 @@ td.bad{{border-left-color:#f85149}}
 .p .r{{font-weight:normal}}
 .f{{color:#8b95a1;font-size:13px;margin:6px 8px}}
 h1 b{{color:#e8ebef}}
+.alert{{background:#3a1214;border:2px solid #f85149;color:#ffd7d5;font-size:{l}px;padding:8px 12px;margin:0 4px 8px}}
+.alert b{{color:#ffffff}}
 table.j{{width:100%;margin-top:6px;font-size:{j}px;color:#8b95a1;border-collapse:collapse}}
 table.j td{{padding:0 4px 0 0;white-space:nowrap}}
 </style></head><body>
 <h1>Li Lab status <span class="r" style="font-size:16px;font-weight:normal">{wx} &nbsp; {now}</span></h1>
-<table class="g"><tr>{cards}</tr></table>
+{alert}<table class="g"><tr>{cards}</tr></table>
 <div class="f">Page made {now}; refreshes every 5 min. Machines report every 10 min.</div>
 </body></html>
 """
@@ -194,24 +196,36 @@ table.j td{{padding:0 4px 0 0;white-space:nowrap}}
 def main():
     if "--keygen" in sys.argv:
         return keygen()
-    cards = []
+    # --demo HOST writes demo.html pretending HOST went silent 40 min ago (index.html untouched)
+    demo = sys.argv[sys.argv.index("--demo") + 1] if "--demo" in sys.argv else None
+    cards, down = [], []
     for h, name in HOSTS:
         try:
-            cards.append(card(name, local_status(name) if h == "local" else fetch(h), None))
+            s = local_status(name) if h == "local" else fetch(h)
+            if s is not None and h == demo:
+                s["time"] = time.time() - 40 * 60
+            if s is not None and time.time() - s["time"] > 25 * 60:
+                down.append(f'<b>{name}</b>: last heard {time.strftime("%a %-I:%M %p", time.localtime(s["time"]))} ({ago(s["time"])})')
+            cards.append(card(name, s, None))
         except Exception as ex:  # one machine failing must not blank the page
             cards.append(card(name, None, str(ex)))
+    alert = ""
+    if down:
+        alert = (f'<div class="alert">&#9888; <b>Machine{"s" if len(down) > 1 else ""} not reporting</b> &mdash; '
+                 f'possible power outage, network loss or crash. Check on site.{" <i>(DEMO &mdash; not real)</i>" if demo else ""}'
+                 f'<br>{"<br>".join(down)}</div>')
     www = os.path.join(DIR, "www")
     os.makedirs(www, exist_ok=True)
     n = len(HOSTS)
     sz = (dict(fs=19, h2=24, gap=8, pad="8px 10px", dim=15, l=17, p=18, j=14) if n <= 3 else
           dict(fs=16, h2=20, gap=5, pad="6px 7px", dim=13, l=14, p=15, j=12))
-    page = PAGE.format(now=time.strftime("%b %-d &middot; %a %-I:%M %p"), cards="".join(cards), wx=weather(),
+    page = PAGE.format(now=time.strftime("%b %-d &middot; %a %-I:%M %p"), cards="".join(cards), wx=weather(), alert=alert,
                        w=100 // n, **sz)
     fd, tmp = tempfile.mkstemp(dir=www)
     with os.fdopen(fd, "w") as f:
         f.write(page)
     os.chmod(tmp, 0o644)
-    os.replace(tmp, os.path.join(www, "index.html"))
+    os.replace(tmp, os.path.join(www, "demo.html" if demo else "index.html"))
 
 
 if __name__ == "__main__":
