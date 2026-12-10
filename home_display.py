@@ -121,7 +121,7 @@ def card(name, s, err):
     if s is None:
         return f'<td class="c bad"><h2>{name}</h2><p class="dim">Not reporting yet</p></td>'
     stale = time.time() - s["time"] > 25 * 60
-    out = [f'<td class="c{" bad" if stale else ""}"><h2>{name}</h2>',
+    out = [f'<td class="c{" iris" if name == "Iris" else ""}{" bad" if stale else ""}"><h2>{name}</h2>',
            f'<p class="dim">{"NO UPDATE " if stale else "updated "}{ago(s["time"])}</p>']
     out.append(bar("CPU", f'{s["busy"] * s["ncpu"]:.0f} / {s["ncpu"]} threads', s["busy"] * 100))
     used = s["mem_total"] - s["mem_avail"]
@@ -172,6 +172,7 @@ body{{background:#111418;color:#e8ebef;font-family:sans-serif;font-size:{fs}px;m
 h1{{font-size:22px;margin:2px 4px 6px}} h2{{font-size:{h2}px;margin:0}}
 table.g{{width:100%;border-spacing:{gap}px 0}}
 td.c{{background:#1b2027;vertical-align:top;padding:{pad};border-left:6px solid #3fb950;width:{w}%}}
+td.iris{{border-left-color:#2bb3c0;background:#172a2f}} td.iris h2{{color:#5fd4df}}
 td.bad{{border-left-color:#f85149}}
 .dim{{color:#8b95a1;font-size:{dim}px;margin:0 0 4px}}
 .l{{margin-top:6px;font-size:{l}px}} .r{{float:right;color:#8b95a1}}
