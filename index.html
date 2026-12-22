@@ -145,12 +145,29 @@ function card(name, s, err) {
   } else h += `<div class="jobs">No busy jobs</div>`;
   return h + `</div>`;
 }
+function nasCard(res) {
+  // Each share once; prefer a machine that is reporting and can reach it
+  const best = {};
+  res.forEach(([s], i) => { if (s && s.nas) s.nas.forEach(n => {
+    const c = {...n, via: HOSTS[i][1], time: s.time, stale: (Date.now()/1000 - s.time) > STALE_MIN*60};
+    const rank = x => (x.stale ? 0 : 2) + (x.ok ? 1 : 0), old = best[n.share];
+    if (!old || rank(c) > rank(old)) best[n.share] = c; }); });
+  const L = Object.values(best); if (!L.length) return "";
+  const stale = L.every(n => n.stale), bad = L.some(n => !n.ok || n.used/n.size >= .8);
+  let h = `<div class="card ${stale ? "stale" : bad ? "warn" : ""}"><h2>NAS <small>${stale ? "⚠ no update " : "updated "}${ago(Math.max(...L.map(n => n.time)))} · via ${esc([...new Set(L.map(n => n.via))].join(", "))}</small></h2>`;
+  for (const n of L) {
+    if (!n.ok) { h += `<div class="missing">${esc(n.share)}: ⚠ not reachable. Check that the NAS is on.</div>`; continue; }
+    const p = n.used/n.size*100;
+    h += bar(esc(n.share), `${p.toFixed(0)}% · ${TB(n.avail)} free of ${TB(n.size)}`, p);
+  }
+  return h + `</div>`;
+}
 async function refresh() {
   const res = await Promise.all(HOSTS.map(([h]) => fetchHost(h).then(s => [s,null], e => [null, e.message])));
   // Demo: ?demo=dorcus pretends that machine went silent 40 min ago (display only)
   const demo = new URLSearchParams(location.search).get("demo");
   res.forEach(([s], i) => { if (s && HOSTS[i][0] === demo) s.time = Date.now()/1000 - 40*60; });
-  let html = res.map(([s,e], i) => card(HOSTS[i][1], s, e)).join("");
+  let html = res.map(([s,e], i) => card(HOSTS[i][1], s, e)).join("") + nasCard(res);
   const down = res.map(([s], i) => s && (Date.now()/1000 - s.time) > STALE_MIN*60 ? `<b>${HOSTS[i][1]}</b>: last heard ${clock(s.time)} (${ago(s.time)})` : null).filter(Boolean);
   if (down.length) html = `<div class="alert">⚠ <b>Machine${down.length>1?"s":""} not reporting</b> — possible power outage, network loss or crash. Check on site.${demo ? " <i>(DEMO — not real)</i>" : ""}<br>${down.join("<br>")}</div>` + html;
   const pn = [];

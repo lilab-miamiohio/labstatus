@@ -114,7 +114,8 @@ def meminfo():
 
 def disks():
     out = sh(["df", "-P", "-B1", "-x", "tmpfs", "-x", "devtmpfs", "-x", "squashfs",
-              "-x", "overlay", "-x", "efivarfs"]).decode().splitlines()[1:]
+              "-x", "overlay", "-x", "efivarfs", "-x", "nfs", "-x", "nfs4",
+              "-x", "autofs"], timeout=30).decode().splitlines()[1:]
     res, seen = [], set()
     for line in out:
         p = line.split()
@@ -128,6 +129,29 @@ def disks():
         if size < 20 * 2**30:  # skip tiny partitions
             continue
         res.append({"mount": mnt, "size": size, "used": used, "avail": int(p[3])})
+    return res
+
+
+def nas_disks():
+    """NFS mounts listed in /etc/fstab, each checked with a short time limit so
+    a NAS that is off can't hang the status update. The page shows them on a
+    separate NAS card, so they are not in "disks"."""
+    res = []
+    try:
+        rows = [l.split() for l in open("/etc/fstab") if l.strip() and not l.startswith("#")]
+    except OSError:
+        return res
+    for r in rows:
+        if len(r) < 3 or r[2] not in ("nfs", "nfs4"):
+            continue
+        d = {"share": r[0].rstrip("/").split("/")[-1], "mount": r[1], "ok": False}
+        try:
+            p = sh(["timeout", "-s", "KILL", "10", "df", "-P", "-B1", "-t", "nfs", "-t", "nfs4", r[1]],
+                   timeout=20).decode().splitlines()[1].split()
+            d.update(ok=True, size=int(p[1]), used=int(p[2]), avail=int(p[3]))
+        except Exception:
+            pass
+        res.append(d)
     return res
 
 
@@ -193,7 +217,7 @@ def collect(host):
         "host": host, "time": int(time.time()), "ncpu": os.cpu_count(),
         "load": os.getloadavg(), "busy": round(busy, 3),
         "projects": projects(cores),
-        "mem_total": tot, "mem_avail": avail, "disks": disks(),
+        "mem_total": tot, "mem_avail": avail, "disks": disks(), "nas": nas_disks(),
         "jobs": top_jobs(), "gpu": gpu(), "notes": notes, "pnotes": pnotes,
         "uptime": float(open("/proc/uptime").read().split()[0]),
     }
