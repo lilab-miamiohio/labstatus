@@ -35,6 +35,8 @@
   .card.wide { grid-column:1/-1; }
   .alert { grid-column:1/-1; background:#3a1214; border:2px solid var(--bad); border-radius:10px; padding:12px 16px; color:#ffd7d5; font-size:1.05rem; }
   .alert b { color:#fff; }
+  .alert.restart { background:#33260a; border-color:var(--warn); color:#ffe9bf; }
+  .alert .ack { float:right; color:inherit; text-decoration:none; padding:0 6px; }
   .reboot { color:var(--warn); font-size:.85rem; margin:2px 0 6px; }
   .reboot .ack { color:var(--dim); text-decoration:none; margin-left:8px; padding:0 6px; border:1px solid var(--dim); border-radius:4px; }
   .pn { padding:3px 0; border-top:1px solid #2b323c; font-size:.8rem; line-height:1.3; color:#c9d1d9; }
@@ -117,6 +119,13 @@ function bar(label, right, pct) {
   return `<div class="row"><div class="lbl"><span>${label}</span><span>${right}</span></div>
           <div class="bar"><div class="${cls(pct)}" style="width:${Math.min(100,pct).toFixed(1)}%"></div></div></div>`;
 }
+// Boot time if this machine restarted in the last 6 h and the notice was not dismissed here, else 0
+function recentBoot(name, s) {
+  if (!s || !s.uptime || s.uptime >= 6*3600 || (Date.now()/1000 - s.time) > STALE_MIN*60) return 0;
+  const boot = s.time - s.uptime;
+  return Math.abs((+localStorage.getItem("ack_" + name) || 0) - boot) < 300 ? 0 : boot;
+}
+function ackBoot(name, boot) { localStorage.setItem("ack_" + name, Math.round(boot)); refresh(); return false; }
 function card(name, s, err) {
   if (err) return `<div class="card stale"><h2>${name}</h2><div class="missing">Could not load (${esc(err)})</div></div>`;
   if (!s) return `<div class="card stale"><h2>${name}</h2><div class="missing">Not reporting yet</div></div>`;
@@ -126,8 +135,8 @@ function card(name, s, err) {
   const diskMax = Math.max(0, ...s.disks.map(d => d.used/d.size*100));
   let h = `<div class="card${name === "Iris" ? " iris" : ""} ${stale ? "stale" : (diskMax>=80||memPct>=90) ? "warn" : ""}">
     <h2>${name} <small>${stale ? "⚠ no update " : "updated "}${ago(s.time)}</small></h2>`;
-  const boot = s.uptime ? s.time - s.uptime : 0, ackd = Math.abs((+localStorage.getItem("ack_" + name) || 0) - boot) < 300;
-  if (!stale && s.uptime && s.uptime < 6*3600 && !ackd) h += `<div class="reboot">↻ Restarted ${ago(boot)} (${clock(boot)}): power loss or reboot <a href="#" class="ack" title="Dismiss" onclick="localStorage.setItem('ack_${name}', ${Math.round(boot)}); this.parentNode.remove(); return false;">✕</a></div>`;
+  const boot = recentBoot(name, s);
+  if (boot) h += `<div class="reboot">↻ Restarted ${ago(boot)} (${clock(boot)}): power loss or reboot</div>`;
   h += bar("CPU", `${busyCores.toFixed(0)} / ${s.ncpu} threads busy`, cpuPct);
   h += bar("RAM", `${GB(memUsed)} / ${GB(s.mem_total)} GB used`, memPct);
   for (const d of s.disks) { const p = d.used/d.size*100; h += bar("Disk " + esc(d.mount), `${p.toFixed(0)}% · ${TB(d.avail)} free`, p); }
@@ -170,6 +179,9 @@ async function refresh() {
   let html = res.map(([s,e], i) => card(HOSTS[i][1], s, e)).join("") + nasCard(res);
   const down = res.map(([s], i) => s && (Date.now()/1000 - s.time) > STALE_MIN*60 ? `<b>${HOSTS[i][1]}</b>: last heard ${clock(s.time)} (${ago(s.time)})` : null).filter(Boolean);
   if (down.length) html = `<div class="alert">⚠ <b>Machine${down.length>1?"s":""} not reporting</b> — possible power outage, network loss or crash. Check on site.${demo ? " <i>(DEMO — not real)</i>" : ""}<br>${down.join("<br>")}</div>` + html;
+  const boots = res.map(([s], i) => [HOSTS[i][1], recentBoot(HOSTS[i][1], s)]).filter(x => x[1]);
+  if (boots.length) html = `<div class="alert restart">` + boots.map(([n, b]) =>
+    `<div><a href="#" class="ack" title="Dismiss" onclick="return ackBoot('${n}', ${Math.round(b)})">✕</a>↻ <b>${n} restarted</b> at ${clock(b)} (${ago(b)}). Jobs and Claude sessions there were closed; reopen them.</div>`).join("") + `</div>` + html;
   const pn = [];
   res.forEach(([s], i) => { if (s && s.pnotes) s.pnotes.forEach(n => pn.push(Object.assign({machine: HOSTS[i][1]}, n))); });
   pn.sort((a, b) => b.time - a.time);
